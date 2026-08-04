@@ -1,0 +1,37 @@
+# Core RAG Framework
+langchain==0.1.20
+langchain-community==0.0.38
+
+# Vector Store
+faiss-cpu==1.8.0  # Use faiss-gpu if CUDA available
+
+# Embedding Model
+sentence-transformers==2.7.0
+transformers==4.40.0
+torch==2.3.0
+
+# PDF Processing
+PyPDF2==3.0.1
+pdfplumber==0.11.0
+pymupdf==1.24.5
+
+# LLM Integration
+openai==1.30.0  # For DeepSeek API compatibility
+
+# Evaluation
+ragas==0.1.9
+datasets==2.19.0
+
+# Utilities
+pyyaml==6.0.1
+python-dotenv==1.0.1
+tqdm==4.66.4
+numpy==1.26.4
+pandas==2.2.2
+
+# Logging and Tracking
+loguru==0.7.2
+
+# Optional: For better text processing
+jieba==0.42.1
+tiktoken==0.7.0

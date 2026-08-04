@@ -1,0 +1,80 @@
+# RAG Baseline Configuration
+
+# Embedding Model
+embedding:
+  model_name: "BAAI/bge-base-zh-v1.5"
+  device: "cpu"  # 使用CPU模式
+  batch_size: 32
+
+# LLM Configuration
+llm:
+  provider: "deepseek"
+  model_name: "deepseek-chat"
+  api_key: "${DEEPSEEK_API_KEY}"
+  temperature: 0.1
+  max_tokens: 2048
+
+# Chunking Strategy
+chunking:
+  chunk_size: 500  # tokens
+  chunk_overlap: 50  # tokens
+  method: "recursive"
+
+# Retrieval Configuration
+retrieval:
+  method: "dense_vector"
+  top_k: 5
+  vector_store: "faiss"
+  index_type: "IndexFlatL2"
+
+# Generation Configuration
+generation:
+  prompt_template: |
+    你是一个金融领域的专业助手。请基于以下检索到的文档内容回答用户问题。
+
+    检索到的文档：
+    {context}
+
+    用户问题：{question}
+
+    请仔细阅读文档内容，如果文档中包含答案，请准确回答；如果文档中没有相关信息，请明确说明"根据提供的文档无法回答该问题"。
+    不要编造或推测文档中没有的信息。
+
+    回答：
+
+# Evaluation Configuration
+evaluation:
+  ragas_metrics:
+    - faithfulness
+    - answer_relevancy
+    - context_precision
+    - context_recall
+  human_eval:
+    scoring_scale: 5
+  llm_as_judge:
+    enabled: true
+    judge_model: "deepseek-chat"
+
+# Test Set Configuration
+test_set:
+  total_questions: 100
+  distribution:
+    basic_fact: 40
+    multi_condition: 25
+    summarization: 20
+    reasoning: 15
+
+# Paths
+paths:
+  raw_pdfs: "data/raw_pdfs"
+  knowledge_base: "data/knowledge_base"
+  test_set: "data/test_set"
+  experiments: "experiments"
+  logs: "logs"
+
+# Experiment Metadata
+experiment:
+  name: "baseline"
+  version: "v1.0"
+  description: "Initial baseline with intentionally basic configuration"
+  date: "2026-08-04"

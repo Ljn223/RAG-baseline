@@ -186,18 +186,22 @@ class RAGASEvaluator:
             for metric_name in ['faithfulness', 'answer_relevancy', 'context_precision', 'context_recall']:
                 metric_values = eval_results[metric_name]
                 if isinstance(metric_values, list):
-                    # Filter out None values and calculate mean
-                    valid_values = [v for v in metric_values if v is not None]
-                    if valid_values:
-                        scores[metric_name] = float(np.mean(valid_values))
-                    else:
+                    # Use nanmean to ignore NaN values
+                    mean_value = np.nanmean(metric_values)
+                    if np.isnan(mean_value):
                         scores[metric_name] = 0.0
-                        logger.warning(f"No valid values for {metric_name}")
+                        logger.warning(f"All values are NaN for {metric_name}, setting to 0.0")
+                    else:
+                        scores[metric_name] = float(mean_value)
                 else:
                     scores[metric_name] = float(metric_values)
 
-            # Calculate average across all metrics
-            scores['average'] = sum(scores.values()) / len(scores)
+            # Calculate average across all metrics (ignore 0.0 from all-NaN metrics)
+            valid_scores = [v for v in scores.values() if v > 0.0]
+            if valid_scores:
+                scores['average'] = sum(valid_scores) / len(valid_scores)
+            else:
+                scores['average'] = 0.0
 
             logger.success("✓ RAGAS evaluation completed")
             logger.info("\nRAGAS Metrics:")

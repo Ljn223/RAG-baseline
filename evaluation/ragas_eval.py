@@ -7,41 +7,84 @@ import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
+# Workaround for langchain_community deprecation issue
+# RAGAS 0.4.3 still tries to import from deprecated langchain_community.chat_models.vertexai
+from unittest.mock import MagicMock
+sys.modules['langchain_community.chat_models.vertexai'] = MagicMock()
+
 import json
 import os
 from typing import List, Dict, Any
 from datasets import Dataset
 from ragas import evaluate
-from ragas.metrics import (
-    faithfulness,
-    answer_relevancy,
-    context_precision,
-    context_recall
-)
+from ragas.metrics.collections.faithfulness import Faithfulness
+from ragas.metrics.collections.answer_relevancy import AnswerRelevancy
+from ragas.metrics.collections.context_precision import ContextPrecision
+from ragas.metrics.collections.context_recall import ContextRecall
+from ragas.llms import llm_factory
+from ragas.embeddings import OpenAIEmbeddings
+from openai import OpenAI
+from dotenv import load_dotenv
 from loguru import logger
+
+# Load environment variables
+load_dotenv()
 
 
 class RAGASEvaluator:
     """Evaluate RAG performance using RAGAS metrics"""
 
-    def __init__(self, openai_api_key: str = None):
+    def __init__(self, api_key: str = None, use_deepseek: bool = True):
         """
         Initialize RAGAS evaluator
 
         Args:
-            openai_api_key: OpenAI API key for RAGAS metrics
+            api_key: API key for RAGAS metrics (OpenAI or DeepSeek)
+            use_deepseek: If True, use DeepSeek API (default). If False, use OpenAI API.
         """
-        # RAGAS uses OpenAI by default for evaluation
-        if openai_api_key:
-            os.environ['OPENAI_API_KEY'] = openai_api_key
-        elif not os.getenv('OPENAI_API_KEY'):
-            logger.warning("OPENAI_API_KEY not set, RAGAS may fail")
+        # Configure LLM for RAGAS metrics using llm_factory
+        if use_deepseek:
+            deepseek_key = api_key or os.getenv('DEEPSEEK_API_KEY')
+            if not deepseek_key:
+                raise ValueError("DeepSeek API key not found. Set DEEPSEEK_API_KEY or pass api_key")
 
+            # Create DeepSeek client (OpenAI-compatible)
+            client = OpenAI(
+                api_key=deepseek_key,
+                base_url="https://api.deepseek.com/v1"
+            )
+            self.llm = llm_factory('deepseek-chat', client=client)
+
+            # Use OpenAI embeddings (DeepSeek doesn't have embedding API)
+            openai_key = os.getenv('OPENAI_API_KEY')
+            if openai_key:
+                openai_client = OpenAI(api_key=openai_key)
+                self.embeddings = OpenAIEmbeddings(
+                    model='text-embedding-3-small',
+                    client=openai_client
+                )
+                logger.info("Using DeepSeek API for LLM and OpenAI for embeddings")
+            else:
+                raise ValueError("OPENAI_API_KEY required for embeddings. DeepSeek doesn't provide embedding API.")
+        else:
+            openai_key = api_key or os.getenv('OPENAI_API_KEY')
+            if not openai_key:
+                raise ValueError("OpenAI API key not found. Set OPENAI_API_KEY or pass api_key")
+
+            client = OpenAI(api_key=openai_key)
+            self.llm = llm_factory('gpt-4o-mini', client=client)
+            self.embeddings = OpenAIEmbeddings(
+                model='text-embedding-3-small',
+                client=client
+            )
+            logger.info("Using OpenAI API for RAGAS evaluation")
+
+        # Initialize metrics with LLM and embeddings (required in RAGAS 0.4+)
         self.metrics = [
-            faithfulness,
-            answer_relevancy,
-            context_precision,
-            context_recall
+            Faithfulness(llm=self.llm),
+            AnswerRelevancy(llm=self.llm, embeddings=self.embeddings),
+            ContextPrecision(llm=self.llm),
+            ContextRecall(llm=self.llm)
         ]
         logger.info("RAGAS Evaluator initialized with 4 metrics")
 
@@ -110,7 +153,9 @@ class RAGASEvaluator:
         try:
             eval_results = evaluate(
                 dataset,
-                metrics=self.metrics
+                metrics=self.metrics,
+                llm=self.llm,
+                embeddings=self.embeddings
             )
 
             # Extract scores
